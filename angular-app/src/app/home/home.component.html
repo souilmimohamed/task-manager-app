@@ -1,0 +1,603 @@
+<div class="workspace">
+  <aside class="sidebar">
+    <a class="brand" [routerLink]="homeRoute">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <rect x="6.5" y="6.5" width="19" height="19" rx="5" stroke="white" stroke-width="2" />
+          <path d="M11 12h10M11 17h4m3 3 2 2 4-5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </span>
+      <span>TaskManager</span>
+    </a>
+
+    <nav class="side-nav" aria-label="Workspace pages">
+      <button *ngIf="hasPermission('view-tasks')" type="button" class="nav-link" [class.active]="page === 'dashboard'" (click)="navigateTo('dashboard')">
+        <span class="nav-icon">▤</span><span>Dashboard</span>
+      </button>
+      <button *ngIf="hasPermission('view-tasks')" type="button" class="nav-link" [class.active]="page === 'board' || page === 'filters'" (click)="navigateTo('board')">
+        <span class="nav-icon">▦</span><span>Board</span>
+      </button>
+      <button *ngIf="hasPermission('view-tasks')" type="button" class="nav-link" [class.active]="page === 'notifications'" (click)="navigateTo('notifications')">
+        <span class="nav-icon">♧</span><span>Notifications</span><span *ngIf="unreadNotificationCount" class="nav-badge">{{ unreadNotificationCount }}</span>
+      </button>
+      <button *ngIf="canAccessSettings" type="button" class="nav-link" [class.active]="page === 'settings'" (click)="navigateTo('settings')">
+        <span class="nav-icon">⚙</span><span>Settings</span>
+      </button>
+      <button *ngIf="hasPermission('manage-users')" type="button" class="nav-link" [class.active]="page === 'access'" (click)="openAccessManagement()">
+        <span class="nav-icon">♙</span><span>Access</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-progress">
+      <span>Overall Progress</span>
+      <strong>{{ progress }}%</strong>
+      <div class="progress-track"><span [style.width.%]="progress"></span></div>
+    </div>
+
+  </aside>
+
+  <main class="main-content">
+    <header class="workspace-topbar">
+      <div class="workspace-account">
+        <span class="avatar">{{ currentUserInitials }}</span>
+        <span class="workspace-user">
+          <span class="workspace-user-caption">Signed in as</span>
+          <strong class="workspace-user-name">{{ currentUserName }}</strong>
+        </span>
+        <button type="button" class="logout-button" (click)="logout()" aria-label="Log out">
+          <svg class="logout-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 17l-5-5 5-5M5 12h12M13 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
+          </svg>
+          <span>Log out</span>
+        </button>
+      </div>
+    </header>
+
+    <section *ngIf="page === 'dashboard'" class="page-section dashboard-page">
+      <header class="section-header dashboard-header">
+        <div><p class="eyebrow">YOUR WORKSPACE</p><h1>Dashboard</h1><p class="section-description">A quick overview of tasks and project progress.</p></div>
+        <button type="button" class="button button-primary" (click)="mainView = 'board'; navigateTo('board')">Open board <span aria-hidden="true">→</span></button>
+      </header>
+
+      <div class="metric-grid">
+        <article class="metric-card"><span class="metric-icon total-icon">▦</span><span class="metric-label">Total tasks</span><strong>{{ tasks.length }}</strong><small>Across all projects</small></article>
+        <article class="metric-card"><span class="metric-icon done-icon">✓</span><span class="metric-label">Completed</span><strong>{{ completedTaskCount }}</strong><small>{{ progress }}% completion rate</small></article>
+        <article class="metric-card"><span class="metric-icon open-icon">◷</span><span class="metric-label">Open tasks</span><strong>{{ openTaskCount }}</strong><small>Still in progress</small></article>
+        <article class="metric-card"><span class="metric-icon overdue-metric-icon">!</span><span class="metric-label">Overdue</span><strong>{{ overdueCount }}</strong><small>Need attention</small></article>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="dashboard-panel status-overview">
+          <header class="panel-heading"><div><h2>Tasks by status</h2><p>Current workload overview</p></div></header>
+          <div *ngFor="let status of statuses" class="status-summary">
+            <div class="status-summary-label"><span><i [class]="'status-dot ' + statusClass(status)"></i>{{ status }}</span><strong>{{ statusTaskCount(status) }}</strong></div>
+            <div class="summary-track"><span [class]="statusClass(status)" [style.width.%]="tasks.length ? statusTaskCount(status) / tasks.length * 100 : 0"></span></div>
+          </div>
+        </section>
+
+        <section class="dashboard-panel project-overview">
+          <header class="panel-heading"><div><h2>Project progress</h2><p>Completion across active projects</p></div><button type="button" class="text-button" (click)="openSettingsTab('projects')">Manage projects</button></header>
+          <div *ngFor="let project of projects" class="project-summary">
+            <div class="project-summary-heading"><span><i [style.background]="project.color"></i>{{ project.name }}</span><strong>{{ projectCompletion(project) }}%</strong></div>
+            <div class="summary-track"><span [style.background]="project.color" [style.width.%]="projectCompletion(project)"></span></div>
+            <small>{{ projectTaskCount(project) }} tasks</small>
+          </div>
+          <p *ngIf="projects.length === 0" class="empty-column">Create a project in Settings to see its progress here.</p>
+        </section>
+
+        <section class="dashboard-panel dashboard-activity">
+          <header class="panel-heading"><div><h2>Recent activity</h2><p>Latest updates from your workspace</p></div></header>
+          <button *ngFor="let entry of recentActivity" type="button" class="activity-row" (click)="openActivity(entry)">
+            <span class="activity-avatar">{{ entry.actor.slice(0, 1) }}</span>
+            <span class="activity-copy"><strong>{{ entry.actor }}</strong> {{ entry.action }}<small>{{ activityTaskTitle(entry) }} · {{ entry.createdAt | date:'MMM d, h:mm a' }}</small></span>
+          </button>
+          <p *ngIf="recentActivity.length === 0" class="empty-column">Activity will appear here as your team works.</p>
+        </section>
+      </div>
+    </section>
+
+    <section *ngIf="page === 'board'" class="page-section">
+      <p *ngIf="tasksError" class="settings-resource-error" role="alert">{{ tasksError }} <button type="button" class="text-button" (click)="loadTasks()">Retry</button></p>
+      <p *ngIf="tasksLoading" class="empty-column">Loading tasks…</p>
+      <header class="section-header board-section-heading">
+        <div><p class="eyebrow">WORKSPACE</p><h1>Tasks</h1><p class="section-description">Plan, prioritize, and keep your work moving.</p></div>
+        <span class="board-task-total">{{ tasks.length }} tasks <i></i> {{ projects.length }} projects</span>
+      </header>
+      <header class="page-toolbar">
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" name="boardSearch" placeholder="Search tasks..." [(ngModel)]="searchText" />
+        </label>
+        <div class="view-switcher" aria-label="Task view">
+          <button type="button" [class.selected]="mainView === 'board'" (click)="mainView = 'board'">▦ Board</button>
+          <button type="button" [class.selected]="mainView === 'table'" (click)="mainView = 'table'">☷ Table</button>
+          <button type="button" [class.selected]="mainView === 'calendar'" (click)="mainView = 'calendar'">▣ Calendar</button>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" class="button button-outline" [class.active]="filtersVisible" [attr.aria-expanded]="filtersVisible" (click)="filtersVisible = !filtersVisible">
+            <span aria-hidden="true">▽</span> Filters<span *ngIf="activeFilterCount" class="filter-count">{{ activeFilterCount }}</span>
+          </button>
+          <button *ngIf="hasPermission('create-tasks')" type="button" class="button button-primary" (click)="openTaskEditor()">
+            <span aria-hidden="true">＋</span> Add Task
+          </button>
+        </div>
+      </header>
+
+      <div *ngIf="filtersVisible" class="board-filter-panel">
+        <div class="board-filter-controls">
+          <select aria-label="Filter by status" [(ngModel)]="filterStatus">
+            <option value="">All statuses</option>
+            <option *ngFor="let status of statuses" [value]="status">{{ status }}</option>
+          </select>
+          <select aria-label="Filter by label" [(ngModel)]="filterLabel">
+            <option value="">All labels</option>
+            <option *ngFor="let label of labels" [value]="label.id">{{ label.name }}</option>
+          </select>
+          <select aria-label="Filter by assignee" [(ngModel)]="filterAssignee">
+            <option value="">All assignees</option>
+            <option *ngFor="let assignee of assignees" [value]="assignee.id">{{ assignee.name }}</option>
+          </select>
+          <select aria-label="Filter by due date" [(ngModel)]="dueDateFilter">
+            <option value="">Any due date</option>
+            <option value="overdue">Overdue</option>
+            <option value="today">Due today</option>
+            <option value="week">Next 7 days</option>
+          </select>
+          <button type="button" class="text-button clear-filter-button" (click)="clearFilters()">Clear filters</button>
+        </div>
+        <div class="board-quick-filters">
+          <span>Quick filters</span>
+          <button type="button" [class.quick-active]="quickFilter === 'overdue'" (click)="selectQuickFilter('overdue')">Overdue <strong>{{ overdueCount }}</strong></button>
+          <button type="button" [class.quick-active]="quickFilter === 'my-tasks'" (click)="selectQuickFilter('my-tasks')">My tasks <strong>{{ myTaskCount }}</strong></button>
+          <button type="button" [class.quick-active]="quickFilter === 'high-priority'" (click)="selectQuickFilter('high-priority')">High priority <strong>{{ highPriorityCount }}</strong></button>
+        </div>
+      </div>
+
+      <div *ngIf="mainView === 'board'" class="board">
+        <section *ngFor="let status of statuses" class="board-column" [class]="'board-column ' + statusClass(status)" [id]="statusClass(status)" cdkDropList [cdkDropListDisabled]="!hasPermission('edit-tasks')" [cdkDropListData]="tasksForStatus(status)" [cdkDropListConnectedTo]="statusListIds" (cdkDropListDropped)="dropTask($event, status)">
+          <header class="column-heading">
+            <div><h2>{{ status }}</h2><span class="task-count">{{ tasksForStatus(status).length }}</span></div>
+            <button *ngIf="hasPermission('create-tasks')" type="button" class="icon-button add-in-column" [attr.aria-label]="'Add task to ' + status" (click)="openTaskEditor(); taskDraft.status = status">＋</button>
+          </header>
+
+          <div class="task-list">
+            <article *ngFor="let task of tasksForStatus(status)" class="task-card" [style.--task-color]="statusColor(task.status)" cdkDrag [cdkDragDisabled]="!hasPermission('edit-tasks')" cdkDragPreviewContainer="parent" [cdkDragData]="task" (click)="openTaskDetails(task)" tabindex="0" (keydown.enter)="openTaskDetails(task)">
+              <div class="task-card-top">
+                <h3>{{ task.title }}</h3>
+                <button *ngIf="hasPermission('edit-tasks')" type="button" class="card-menu" aria-label="Edit task" (click)="$event.stopPropagation(); openTaskEditor(task)">⋮</button>
+              </div>
+              <div *ngIf="projectFor(task) as project" class="task-project"><i [style.background]="project.color"></i>{{ project.name }}</div>
+              <div class="task-labels">
+                <span *ngFor="let label of labelsFor(task)" class="label-chip" [style.--label-color]="label.color">{{ label.name }}</span>
+              </div>
+              <div class="task-meta">
+                <span class="due-date"><span aria-hidden="true">▣</span>{{ task.dueDate | date:'MMM d, y' }}</span>
+                <span class="avatar small-avatar" [attr.aria-label]="task.assignee || 'Unassigned'">{{ task.assignee ? task.assignee.slice(0, 1) + task.assignee.split(' ').pop()?.slice(0, 1) : '—' }}</span>
+              </div>
+            </article>
+            <p *ngIf="tasksForStatus(status).length === 0" class="empty-column">No tasks here yet</p>
+          </div>
+        </section>
+      </div>
+
+      <div *ngIf="mainView === 'table'" class="task-table">
+        <div class="table-heading"><span>Task</span><span>Status</span><span>Due date</span><span>Assignee</span></div>
+        <button *ngFor="let task of filteredTasks" type="button" class="table-row" (click)="openTaskDetails(task)">
+          <span><strong>{{ task.title }}</strong></span>
+          <span><i [class]="'status-dot ' + statusClass(task.status)"></i>{{ task.status }}</span>
+          <span>{{ task.dueDate | date:'MMM d, y' }}</span>
+          <span>{{ task.assignee || 'Unassigned' }}</span>
+        </button>
+        <p *ngIf="filteredTasks.length === 0" class="empty-column">No tasks match your search.</p>
+      </div>
+
+      <div *ngIf="mainView === 'calendar'" class="calendar-card full-calendar">
+        <header class="calendar-heading">
+          <div class="month-controls">
+            <button type="button" class="icon-button" aria-label="Previous period" (click)="changeCalendarPeriod(-1)">‹</button>
+            <button type="button" class="icon-button" aria-label="Next period" (click)="changeCalendarPeriod(1)">›</button>
+            <h2>{{ calendarTitle }}</h2>
+            <button type="button" class="button button-outline" (click)="goToToday()">Today</button>
+          </div>
+          <div class="view-switcher">
+            <button type="button" [class.selected]="calendarView === 'month'" (click)="calendarView = 'month'">Month</button>
+            <button type="button" [class.selected]="calendarView === 'week'" (click)="calendarView = 'week'">Week</button>
+          </div>
+        </header>
+        <div class="calendar-grid">
+          <div *ngFor="let weekday of weekdays" class="weekday">{{ weekday }}</div>
+          <div *ngFor="let day of calendarDays" class="calendar-day" [class.outside-month]="!day.inMonth">
+            <span class="day-number" [class.today]="isToday(day.date)">{{ day.date.getDate() }}</span>
+            <button *ngFor="let task of tasksOnDate(day.date).slice(0, 3)" type="button" class="calendar-task" [class]="'calendar-task ' + statusClass(task.status)" (click)="openTaskDetails(task)">{{ task.title }}</button>
+            <span *ngIf="tasksOnDate(day.date).length > 3" class="more-tasks">+{{ tasksOnDate(day.date).length - 3 }} more</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section *ngIf="page === 'filters'" class="page-section">
+      <p *ngIf="tasksError" class="settings-resource-error" role="alert">{{ tasksError }} <button type="button" class="text-button" (click)="loadTasks()">Retry</button></p>
+      <p *ngIf="tasksLoading" class="empty-column">Loading tasks…</p>
+      <header class="page-toolbar filter-toolbar">
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input type="search" name="filterSearch" placeholder="Search tasks..." [(ngModel)]="searchText" />
+        </label>
+        <select aria-label="Filter by status" [(ngModel)]="filterStatus">
+          <option value="">All Status</option>
+          <option *ngFor="let status of statuses" [value]="status">{{ status }}</option>
+        </select>
+        <select aria-label="Filter by label" [(ngModel)]="filterLabel">
+          <option value="">All Labels</option>
+          <option *ngFor="let label of labels" [value]="label.id">{{ label.name }}</option>
+        </select>
+        <select aria-label="Filter by assignee" [(ngModel)]="filterAssignee">
+          <option value="">All Assignees</option>
+          <option *ngFor="let assignee of assignees" [value]="assignee.id">{{ assignee.name }}</option>
+        </select>
+        <select aria-label="Filter by due date" [(ngModel)]="dueDateFilter">
+          <option value="">Due Date</option>
+          <option value="overdue">Overdue</option>
+          <option value="today">Due today</option>
+          <option value="week">Next 7 days</option>
+        </select>
+        <button type="button" class="button button-outline clear-button" (click)="clearFilters()">Clear filters</button>
+        <button *ngIf="hasPermission('create-tasks')" type="button" class="button button-primary" (click)="openTaskEditor()">＋ Add Task</button>
+      </header>
+
+      <div class="filter-content">
+        <div class="results-area">
+          <div class="view-switcher" aria-label="Task view">
+            <button type="button" [class.selected]="mainView === 'board'" (click)="mainView = 'board'">▦ Board</button>
+            <button type="button" [class.selected]="mainView === 'table'" (click)="mainView = 'table'">☷ Table</button>
+            <button type="button" [class.selected]="mainView === 'calendar'" (click)="mainView = 'calendar'">▣ Calendar</button>
+          </div>
+
+          <div *ngIf="mainView === 'board'" class="board compact-board">
+            <section *ngFor="let status of statuses" class="board-column" [class]="'board-column ' + statusClass(status)" [id]="statusClass(status)" cdkDropList [cdkDropListDisabled]="!hasPermission('edit-tasks')" [cdkDropListData]="tasksForStatus(status)" [cdkDropListConnectedTo]="statusListIds" (cdkDropListDropped)="dropTask($event, status)">
+              <header class="column-heading"><div><h2>{{ status }}</h2><span class="task-count">{{ tasksForStatus(status).length }}</span></div></header>
+              <div class="task-list">
+                <article *ngFor="let task of tasksForStatus(status)" class="task-card" [style.--task-color]="statusColor(task.status)" cdkDrag [cdkDragDisabled]="!hasPermission('edit-tasks')" cdkDragPreviewContainer="parent" [cdkDragData]="task" (click)="openTaskDetails(task)">
+                  <div class="task-card-top"><h3>{{ task.title }}</h3><button *ngIf="hasPermission('edit-tasks')" type="button" class="card-menu" (click)="$event.stopPropagation(); openTaskEditor(task)">⋮</button></div>
+                  <div *ngIf="projectFor(task) as project" class="task-project"><i [style.background]="project.color"></i>{{ project.name }}</div>
+                  <div class="task-labels"><span *ngFor="let label of labelsFor(task)" class="label-chip" [style.--label-color]="label.color">{{ label.name }}</span></div>
+                  <div class="task-meta"><span class="due-date">▣ {{ task.dueDate | date:'MMM d, y' }}</span><span class="avatar small-avatar">{{ task.assignee.slice(0, 1) }}{{ task.assignee.split(' ').pop()?.slice(0, 1) }}</span></div>
+                </article>
+                <p *ngIf="tasksForStatus(status).length === 0" class="empty-column">No matching tasks</p>
+              </div>
+            </section>
+          </div>
+
+          <div *ngIf="mainView === 'calendar'" class="calendar-card full-calendar">
+            <header class="calendar-heading">
+              <div class="month-controls">
+                <button type="button" class="icon-button" aria-label="Previous period" (click)="changeCalendarPeriod(-1)">‹</button>
+                <button type="button" class="icon-button" aria-label="Next period" (click)="changeCalendarPeriod(1)">›</button>
+                <h2>{{ calendarTitle }}</h2>
+                <button type="button" class="button button-outline" (click)="goToToday()">Today</button>
+              </div>
+              <div class="view-switcher">
+                <button type="button" [class.selected]="calendarView === 'month'" (click)="calendarView = 'month'">Month</button>
+                <button type="button" [class.selected]="calendarView === 'week'" (click)="calendarView = 'week'">Week</button>
+              </div>
+            </header>
+            <div class="calendar-grid">
+              <div *ngFor="let weekday of weekdays" class="weekday">{{ weekday }}</div>
+              <div *ngFor="let day of calendarDays" class="calendar-day" [class.outside-month]="!day.inMonth">
+                <span class="day-number">{{ day.date.getDate() }}</span>
+                <button *ngFor="let task of tasksOnDate(day.date).slice(0, 2)" type="button" class="calendar-task" (click)="openTaskDetails(task)">{{ task.title }}</button>
+                <span *ngIf="tasksOnDate(day.date).length > 2" class="more-tasks">+{{ tasksOnDate(day.date).length - 2 }} more</span>
+              </div>
+            </div>
+          </div>
+
+          <div *ngIf="mainView === 'table'" class="task-table">
+            <div class="table-heading"><span>Task</span><span>Status</span><span>Due date</span><span>Assignee</span></div>
+            <button *ngFor="let task of filteredTasks" type="button" class="table-row" (click)="openTaskDetails(task)">
+              <span><strong>{{ task.title }}</strong></span>
+              <span><i [class]="'status-dot ' + statusClass(task.status)"></i>{{ task.status }}</span>
+              <span>{{ task.dueDate | date:'MMM d, y' }}</span>
+              <span>{{ task.assignee || 'Unassigned' }}</span>
+            </button>
+            <p *ngIf="filteredTasks.length === 0" class="empty-column">No tasks match these filters.</p>
+          </div>
+        </div>
+
+        <aside class="quick-filters">
+          <h2>Quick Filters</h2>
+          <button type="button" [class.quick-active]="quickFilter === 'overdue'" (click)="setQuickFilter('overdue')"><span class="quick-icon overdue-icon">!</span>Overdue<strong>{{ overdueCount }}</strong></button>
+          <button type="button" [class.quick-active]="quickFilter === 'my-tasks'" (click)="setQuickFilter('my-tasks')"><span class="quick-icon person-icon">♙</span>My Tasks<strong>{{ myTaskCount }}</strong></button>
+          <button type="button" [class.quick-active]="quickFilter === 'high-priority'" (click)="setQuickFilter('high-priority')"><span class="quick-icon priority-icon">☆</span>High Priority<strong>{{ highPriorityCount }}</strong></button>
+        </aside>
+      </div>
+    </section>
+
+    <section *ngIf="page === 'notifications'" class="page-section notifications-page">
+      <header class="section-header">
+        <div><p class="eyebrow">STAY IN THE LOOP</p><h1>Notifications</h1><p class="section-description">{{ unreadNotificationCount }} unread updates</p></div>
+        <button type="button" class="button button-outline" [disabled]="unreadNotificationCount === 0" (click)="markAllNotificationsRead()">Mark all as read</button>
+      </header>
+      <div class="notification-list">
+        <button *ngFor="let notification of notifications" type="button" class="notification-card" [class.unread]="!notification.read" (click)="openNotification(notification)">
+          <span class="notification-icon" [class]="notification.title === 'Task due soon' ? 'notification-icon due-notification' : 'notification-icon'">{{ notification.title === 'Task due soon' ? '◷' : notification.title === 'New comment' ? '☷' : '✓' }}</span>
+          <span class="notification-copy"><strong>{{ notification.title }}</strong><small>{{ notification.message }}</small><time>{{ notification.createdAt | date:'MMM d, y · h:mm a' }}</time></span>
+          <span *ngIf="!notification.read" class="unread-dot" aria-label="Unread"></span>
+        </button>
+        <div *ngIf="notifications.length === 0" class="empty-notifications">
+          <span aria-hidden="true">♧</span><h2>You're all caught up</h2><p>New task updates will appear here.</p>
+        </div>
+      </div>
+    </section>
+
+    <section *ngIf="page === 'settings'" class="page-section">
+      <header class="section-header">
+        <div><p class="eyebrow">WORKSPACE</p><h1>Settings</h1><p class="section-description">Manage your workspace preferences, labels, and projects.</p></div>
+      </header>
+      <div class="settings-tabs">
+        <button type="button" [class.selected]="settingsTab === 'general'" (click)="selectSettingsTab('general')">General</button>
+        <button type="button" [class.selected]="settingsTab === 'labels'" (click)="selectSettingsTab('labels')">Labels</button>
+        <button type="button" [class.selected]="settingsTab === 'projects'" (click)="selectSettingsTab('projects')">Projects</button>
+      </div>
+      <div *ngIf="settingsTab === 'general'" class="settings-card">
+        <div class="settings-item"><span class="settings-icon">◷</span><span><strong>Workspace</strong><small>TaskManager workspace preferences</small></span><span class="settings-value">Personal</span></div>
+        <div class="settings-item"><span class="settings-icon">◉</span><span><strong>Signed in as</strong><small>Manage your current session</small></span><button type="button" class="button button-outline" (click)="logout()">Sign out</button></div>
+      </div>
+      <section *ngIf="settingsTab === 'labels'" class="settings-labels">
+        <header class="section-header labels-header">
+          <div><h2>Manage Labels</h2><p class="section-description">Create and manage the labels used across your tasks.</p></div>
+          <button *ngIf="hasPermission('manage-settings')" type="button" class="button button-primary" (click)="openLabelEditor()">＋ Add Label</button>
+        </header>
+        <p *ngIf="labelsError" class="settings-resource-error" role="alert">{{ labelsError }}</p>
+        <p *ngIf="labelError" class="settings-resource-error" role="alert">{{ labelError }}</p>
+        <form *ngIf="labelEditorOpen" class="label-editor" (ngSubmit)="addLabel()">
+          <label>Label name<input name="labelName" [(ngModel)]="labelDraft.name" placeholder="e.g. Research" required maxlength="80" /></label>
+          <div class="color-picker"><span>Color</span><button *ngFor="let color of labelColors" type="button" class="color-option" [style.background]="color" [class.chosen]="labelDraft.color === color" [attr.aria-label]="'Choose ' + color" (click)="labelDraft.color = color"></button></div>
+          <div class="label-editor-actions"><button type="button" class="button button-outline" (click)="cancelLabelEditor()" [disabled]="labelSaving">Cancel</button><button type="submit" class="button button-primary" [disabled]="labelSaving">{{ labelSaving ? 'Saving…' : editingLabelId ? 'Save changes' : 'Save label' }}</button></div>
+        </form>
+        <div *ngIf="canReadSettingsResources" class="labels-card">
+          <div class="label-row label-list-heading" [class.read-only]="!hasPermission('manage-settings')"><span>Label</span><span>Tasks</span><span *ngIf="hasPermission('manage-settings')">Actions</span></div>
+          <div *ngFor="let label of labels" class="label-row" [class.read-only]="!hasPermission('manage-settings')">
+            <span class="label-name"><i [style.background]="label.color"></i>{{ label.name }}</span>
+            <span class="label-task-count">{{ labelTaskCount(label) }} tasks</span>
+            <span *ngIf="hasPermission('manage-settings')" class="label-actions"><button type="button" aria-label="Edit label" (click)="editLabel(label)" [disabled]="labelSaving || deletingLabelId !== null">✎</button><button type="button" class="delete-action" aria-label="Delete label" (click)="deleteLabel(label)" [disabled]="labelSaving || deletingLabelId !== null" [attr.aria-busy]="deletingLabelId === label.id"><svg class="delete-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5" /></svg></button></span>
+          </div>
+          <p *ngIf="labelsLoading" class="empty-column">Loading labels…</p>
+          <p *ngIf="!labelsLoading && !labelsError && labels.length === 0" class="empty-column">No labels yet. Add one to organize your tasks.</p>
+        </div>
+      </section>
+      <section *ngIf="settingsTab === 'projects'" class="settings-labels">
+        <header class="section-header labels-header">
+          <div><h2>Manage Projects</h2><p class="section-description">Organize tasks and track them by project.</p></div>
+          <button *ngIf="hasPermission('manage-settings')" type="button" class="button button-primary" (click)="openProjectEditor()">＋ Add Project</button>
+        </header>
+        <p *ngIf="projectsError" class="settings-resource-error" role="alert">{{ projectsError }}</p>
+        <p *ngIf="projectError" class="settings-resource-error" role="alert">{{ projectError }}</p>
+        <form *ngIf="projectEditorOpen" class="label-editor" (ngSubmit)="addProject()">
+          <label>Project name<input name="projectName" [(ngModel)]="projectDraft.name" placeholder="e.g. Website Redesign" required maxlength="120" /></label>
+          <div class="color-picker"><span>Color</span><button *ngFor="let color of labelColors" type="button" class="color-option" [style.background]="color" [class.chosen]="projectDraft.color === color" [attr.aria-label]="'Choose ' + color" (click)="projectDraft.color = color"></button></div>
+          <div class="label-editor-actions"><button type="button" class="button button-outline" (click)="cancelProjectEditor()" [disabled]="projectSaving">Cancel</button><button type="submit" class="button button-primary" [disabled]="projectSaving">{{ projectSaving ? 'Saving…' : editingProjectId ? 'Save changes' : 'Save project' }}</button></div>
+        </form>
+        <div *ngIf="canReadSettingsResources" class="labels-card">
+          <div class="label-row label-list-heading" [class.read-only]="!hasPermission('manage-settings')"><span>Project</span><span>Tasks</span><span *ngIf="hasPermission('manage-settings')">Actions</span></div>
+          <div *ngFor="let project of projects" class="label-row" [class.read-only]="!hasPermission('manage-settings')">
+            <span class="label-name"><i [style.background]="project.color"></i>{{ project.name }}</span>
+            <span class="label-task-count">{{ projectTaskCount(project) }} tasks</span>
+            <span *ngIf="hasPermission('manage-settings')" class="label-actions"><button type="button" aria-label="Edit project" (click)="editProject(project)" [disabled]="projectSaving || deletingProjectId !== null">✎</button><button type="button" class="delete-action" aria-label="Delete project" (click)="deleteProject(project)" [disabled]="projectSaving || deletingProjectId !== null" [attr.aria-busy]="deletingProjectId === project.id"><svg class="delete-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5" /></svg></button></span>
+          </div>
+          <p *ngIf="projectsLoading" class="empty-column">Loading projects…</p>
+          <p *ngIf="!projectsLoading && !projectsError && projects.length === 0" class="empty-column">No projects yet. Add one to organize your tasks.</p>
+        </div>
+      </section>
+    </section>
+
+    <section *ngIf="page === 'access'" class="page-section settings-labels">
+        <header class="section-header labels-header">
+          <div><h2>Access Management</h2><p class="section-description">Manage workspace members and their access profiles.</p></div>
+        </header>
+        <div class="access-tabs">
+          <button type="button" [class.selected]="accessTab === 'users'" (click)="selectAccessTab('users')">Users</button>
+          <button type="button" [class.selected]="accessTab === 'profiles'" (click)="selectAccessTab('profiles')">Access Profiles</button>
+        </div>
+
+        <section *ngIf="accessTab === 'users'" class="access-panel">
+          <header class="access-panel-heading">
+            <div><h3>Workspace users</h3><p>Assign a profile to control each user's access.</p></div>
+            <button type="button" class="button button-primary" (click)="openUserEditor()">＋ Add User</button>
+          </header>
+          <form *ngIf="userEditorOpen" class="access-editor" (ngSubmit)="addUser()">
+            <label>Full name<input name="userName" [(ngModel)]="userDraft.name" placeholder="e.g. Taylor Smith" required /></label>
+            <label>Username<input name="userUsername" [(ngModel)]="userDraft.username" placeholder="e.g. taylor" required minlength="3" maxlength="64" autocomplete="username" /></label>
+            <label>Password<input name="userPassword" type="password" [(ngModel)]="userPassword" [required]="requiresUserPassword" minlength="12" maxlength="128" autocomplete="new-password" />
+              <small>{{ editingUserId ? 'Leave blank to keep the current password.' : 'Required for active users; invited users can be created without one.' }}</small>
+            </label>
+            <label>Access profile
+              <select name="userProfile" [(ngModel)]="userDraft.profileId">
+                <option value="">No profile</option>
+                <option *ngFor="let profile of assignableProfiles" [value]="profile.id">{{ profile.name }}</option>
+              </select>
+            </label>
+            <label>Status<select name="userStatus" [(ngModel)]="userDraft.status"><option value="Active">Active</option><option value="Invited">Invited</option></select></label>
+            <p *ngIf="userError" class="access-error" role="alert">{{ userError }}</p>
+            <div class="access-editor-actions">
+              <button type="button" class="button button-outline" (click)="cancelUserEditor()" [disabled]="userSaving">Cancel</button>
+              <button type="submit" class="button button-primary" [disabled]="userSaving">{{ userSaving ? 'Saving…' : editingUserId ? 'Save User' : 'Add User' }}</button>
+            </div>
+          </form>
+          <p *ngIf="usersError" class="access-error" role="alert">{{ usersError }}</p>
+          <div class="access-table">
+            <div class="access-row access-table-heading"><span>User</span><span>Access profile</span><span>Status</span><span>Actions</span></div>
+            <div *ngFor="let user of users" class="access-row">
+              <span class="user-identity"><i class="avatar">{{ user.name.slice(0, 1) }}</i><span><strong>{{ user.name }}</strong><small>{{ user.username }}</small></span></span>
+              <span>{{ userProfileName(user) }}</span>
+              <span><i class="user-status" [class.invited]="user.status === 'Invited'"></i>{{ user.status }}</span>
+              <span class="label-actions"><button type="button" aria-label="Edit user" (click)="editUser(user)" [disabled]="userSaving || deletingUserId !== null">✎</button><button type="button" class="delete-action" aria-label="Delete user" (click)="deleteUser(user)" [disabled]="userSaving || deletingUserId !== null" [attr.aria-busy]="deletingUserId === user.id"><svg class="delete-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5" /></svg></button></span>
+            </div>
+            <p *ngIf="usersLoading" class="empty-column">Loading users…</p>
+            <p *ngIf="!usersLoading && !usersError && users.length === 0" class="empty-column">No users have been added.</p>
+          </div>
+        </section>
+
+        <section *ngIf="accessTab === 'profiles'" class="access-panel">
+          <header class="access-panel-heading">
+            <div><h3>Access profiles</h3><p>Define reusable permission sets for workspace users.</p></div>
+            <button type="button" class="button button-primary" (click)="openProfileEditor()">＋ Add Profile</button>
+          </header>
+          <form *ngIf="profileEditorOpen" class="access-editor profile-editor" (ngSubmit)="addProfile()">
+            <label>Profile name<input name="profileName" [(ngModel)]="profileDraft.name" placeholder="e.g. Project Lead" required maxlength="100" /></label>
+            <label>Description<input name="profileDescription" [(ngModel)]="profileDraft.description" placeholder="Describe this profile's access" maxlength="500" /></label>
+            <fieldset class="permission-options">
+              <legend>Permissions</legend>
+              <label *ngFor="let permission of permissionOptions" class="permission-option">
+                <input type="checkbox" [checked]="profileDraft.permissions.includes(permission.id)" [disabled]="editingProfileId === 'administrator' && permission.id === 'manage-users'" (change)="toggleProfilePermission(permission.id)" />
+                {{ permission.name }}
+              </label>
+            </fieldset>
+            <p *ngIf="profileError" class="access-error" role="alert">{{ profileError }}</p>
+            <div class="access-editor-actions">
+              <button type="button" class="button button-outline" (click)="cancelProfileEditor()" [disabled]="profileSaving">Cancel</button>
+              <button type="submit" class="button button-primary" [disabled]="profileSaving">{{ profileSaving ? 'Saving…' : editingProfileId ? 'Save Profile' : 'Create Profile' }}</button>
+            </div>
+          </form>
+          <p *ngIf="profileError && !profileEditorOpen" class="access-error" role="alert">{{ profileError }}</p>
+          <p *ngIf="accessProfilesError" class="access-error" role="alert">{{ accessProfilesError }}</p>
+          <div class="access-table">
+            <div class="access-row profile-table-heading"><span>Profile</span><span>Permissions</span><span>Users</span><span>Actions</span></div>
+            <div *ngFor="let profile of accessProfiles" class="access-row profile-access-row">
+              <span class="profile-identity"><strong>{{ profile.name }}</strong><small>{{ profile.description }}</small></span>
+              <span>{{ profile.permissions.length }} permissions</span>
+              <span>{{ usersInProfile(profile) }}</span>
+              <span class="label-actions"><button type="button" aria-label="Edit profile" (click)="editProfile(profile)" [disabled]="profileSaving || deletingProfileId !== null">✎</button><button type="button" class="delete-action" aria-label="Delete profile" (click)="deleteProfile(profile)" [disabled]="profile.id === 'administrator' || profileSaving || deletingProfileId !== null" [attr.aria-busy]="deletingProfileId === profile.id" [title]="profile.id === 'administrator' ? 'The built-in Administrator profile cannot be deleted' : 'Delete profile'"><svg class="delete-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h8l1-13M10 11v5m4-5v5" /></svg></button></span>
+            </div>
+
+            <p *ngIf="accessProfilesLoading" class="empty-column">Loading access profiles…</p>
+            <p *ngIf="!accessProfilesLoading && !accessProfilesError && accessProfiles.length === 0" class="empty-column">No access profiles have been created.</p>
+          </div>
+      </section>
+    </section>
+  </main>
+</div>
+
+<div *ngIf="taskFormOpen" class="modal-backdrop" (click)="taskFormOpen = false">
+  <section class="task-modal" role="dialog" aria-modal="true" aria-labelledby="task-form-title" (click)="$event.stopPropagation()">
+    <header class="modal-header">
+      <h2 id="task-form-title"><span class="modal-plus">＋</span>{{ editingTaskId ? 'Edit Task' : 'Add New Task' }}</h2>
+      <button type="button" class="icon-button close-button" aria-label="Close" (click)="taskFormOpen = false">×</button>
+    </header>
+    <p *ngIf="taskError" class="access-error" role="alert">{{ taskError }}</p>
+    <form (ngSubmit)="saveTask()" #taskForm="ngForm">
+      <label class="field-label">Title <em>*</em>
+        <input name="title" [(ngModel)]="taskDraft.title" placeholder="What needs to be done?" required autofocus />
+      </label>
+      <label class="field-label">Description
+        <textarea name="description" [(ngModel)]="taskDraft.description" placeholder="Add a few details..." rows="3"></textarea>
+      </label>
+
+      <div class="form-grid">
+        <div class="field-label">Labels
+          <div class="label-select">
+            <button *ngFor="let label of labels" type="button" class="select-label" [class.label-selected]="taskDraft.labels.includes(label.id)" [style.--label-color]="label.color" (click)="toggleDraftLabel(label.id)">{{ label.name }}<span>{{ taskDraft.labels.includes(label.id) ? '×' : '+' }}</span></button>
+            <span *ngIf="labels.length === 0" class="muted">No labels available</span>
+          </div>
+        </div>
+        <label class="field-label">Project
+          <select name="projectId" [(ngModel)]="taskDraft.projectId">
+            <option value="">No project</option>
+            <option *ngFor="let project of projects" [value]="project.id">{{ project.name }}</option>
+          </select>
+        </label>
+        <div class="field-label">Color
+          <div class="color-picker"><button *ngFor="let color of labelColors" type="button" class="color-option" [style.background]="color" [class.chosen]="taskDraft.color === color" [attr.aria-label]="'Choose ' + color" (click)="taskDraft.color = color"></button></div>
+        </div>
+        <label class="field-label">Due date
+          <input type="date" name="dueDate" [(ngModel)]="taskDraft.dueDate" />
+        </label>
+        <label class="field-label">Assignee
+          <select name="assigneeId" [(ngModel)]="taskDraft.assigneeId"><option value="">Unassigned</option><option *ngFor="let assignee of assignees" [value]="assignee.id">{{ assignee.name }}</option></select>
+          <small *ngIf="assigneesError" class="access-error">{{ assigneesError }}</small>
+        </label>
+        <label class="field-label">Status
+          <select name="status" [(ngModel)]="taskDraft.status"><option *ngFor="let status of statuses" [value]="status">{{ status }}</option></select>
+        </label>
+      </div>
+
+      <div class="subtask-editor">
+        <div class="subtask-heading"><span class="field-label">Subtasks</span><button *ngIf="hasPermission(editingTaskId ? 'edit-tasks' : 'create-tasks')" type="button" class="text-button" (click)="addDraftSubtask()">＋ Add subtask</button></div>
+        <div *ngFor="let subtask of taskDraft.subtasks; let i = index" class="draft-subtask">
+          <input type="checkbox" [name]="'subtask-done-' + i" [(ngModel)]="subtask.done" />
+          <input [name]="'subtask-title-' + i" [(ngModel)]="subtask.title" placeholder="Subtask name" />
+          <button *ngIf="hasPermission(editingTaskId ? 'edit-tasks' : 'create-tasks')" type="button" class="icon-button remove-subtask" aria-label="Remove subtask" (click)="removeDraftSubtask(i)">×</button>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <button type="button" class="button button-outline" (click)="taskFormOpen = false">Cancel</button>
+        <button type="submit" class="button button-primary" [disabled]="taskForm.invalid || tasksSaving">{{ tasksSaving ? 'Saving…' : editingTaskId ? 'Save Task' : 'Create Task' }}</button>
+      </footer>
+    </form>
+  </section>
+</div>
+
+<div *ngIf="detailsOpen && selectedTask as task" class="modal-backdrop" (click)="detailsOpen = false">
+  <section class="task-modal details-modal" role="dialog" aria-modal="true" aria-labelledby="details-title" (click)="$event.stopPropagation()">
+    <header class="modal-header">
+      <h2 id="details-title"><span class="checkbox-icon">✓</span>Task Details</h2>
+      <button type="button" class="icon-button close-button" aria-label="Close" (click)="detailsOpen = false">×</button>
+    </header>
+    <div class="details-title-row">
+      <div><h1>{{ task.title }}</h1><div class="task-labels detail-labels"><span *ngFor="let label of labelsFor(task)" class="label-chip" [style.--label-color]="label.color">{{ label.name }}</span></div></div>
+      <select aria-label="Task status" [ngModel]="task.status" [disabled]="!hasPermission('edit-tasks')" (ngModelChange)="changeTaskStatus(task, $event)">
+        <option *ngFor="let status of statuses" [value]="status">{{ status }}</option>
+      </select>
+    </div>
+    <div class="detail-meta">
+      <span *ngIf="projectFor(task) as project"><i class="project-dot" [style.background]="project.color"></i><strong>Project:</strong> {{ project.name }}</span>
+      <span>▣ <strong>Due:</strong> {{ task.dueDate | date:'MMM d, y' }}</span>
+      <span>♙ <strong>Assigned to:</strong> {{ task.assignee || 'Unassigned' }}</span>
+      <span>◷ <strong>Created:</strong> {{ task.createdAt | date:'MMM d, y' }}</span>
+    </div>
+    <section class="detail-description"><h3>Description</h3><p>{{ task.description || 'No description provided.' }}</p></section>
+    <section class="detail-subtasks">
+    <header><h3>Subtasks <span>({{ completedSubtasks(task) }} / {{ task.subtasks.length }})</span></h3><button type="button" class="text-button" (click)="markSubtasksDone(task)" *ngIf="task.subtasks.length && hasPermission('edit-tasks')">Mark all done</button></header>
+    <label *ngFor="let subtask of task.subtasks" class="detail-subtask" [class.subtask-complete]="subtask.done"><input type="checkbox" [checked]="subtask.done" [disabled]="!hasPermission('edit-tasks')" (change)="toggleSubtask(task, subtask)" />{{ subtask.title }}</label>
+      <p *ngIf="task.subtasks.length === 0" class="muted">No subtasks added.</p>
+    </section>
+    <section class="task-comments">
+      <header class="activity-section-heading"><h3>Comments <span>({{ commentsFor(task).length }})</span></h3></header>
+      <div *ngFor="let comment of commentsFor(task)" class="comment-row">
+        <span class="activity-avatar">{{ comment.author.slice(0, 1) }}</span>
+        <div class="comment-content"><header><strong>{{ comment.author }}</strong><time>{{ comment.createdAt | date:'MMM d, h:mm a' }}</time></header><p>{{ comment.message }}</p></div>
+      </div>
+      <p *ngIf="commentsFor(task).length === 0" class="muted no-comments">No comments yet. Start the conversation.</p>
+      <form *ngIf="hasPermission('edit-tasks')" class="comment-form" (ngSubmit)="addComment(task)">
+        <textarea name="comment" [(ngModel)]="commentDraft" placeholder="Write a comment..." rows="2" required></textarea>
+        <button type="submit" class="button button-primary" [disabled]="!commentDraft.trim()">Post comment</button>
+      </form>
+    </section>
+    <section class="task-activity">
+      <header class="activity-section-heading"><h3>Activity</h3></header>
+      <div *ngFor="let entry of activityFor(task)" class="task-activity-row">
+        <span class="activity-avatar small-activity-avatar">{{ entry.actor.slice(0, 1) }}</span>
+        <p><strong>{{ entry.actor }}</strong> {{ entry.action }}<time>{{ entry.createdAt | date:'MMM d, h:mm a' }}</time></p>
+      </div>
+      <p *ngIf="activityFor(task).length === 0" class="muted">No activity recorded yet.</p>
+    </section>
+    <footer class="modal-footer details-footer">
+      <button *ngIf="hasPermission('delete-tasks')" type="button" class="button button-danger" (click)="deleteTask(task)">Delete Task</button>
+      <button *ngIf="hasPermission('edit-tasks')" type="button" class="button button-primary" (click)="openTaskEditor(task)">✎ Edit</button>
+    </footer>
+  </section>
+</div>
+
+<div *ngIf="deleteConfirmation as confirmation" class="modal-backdrop confirmation-backdrop" (click)="cancelDeleteConfirmation()">
+  <section class="confirmation-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-confirmation-title" aria-describedby="delete-confirmation-message" (click)="$event.stopPropagation()">
+    <header class="modal-header">
+      <h2 id="delete-confirmation-title">{{ confirmation.title }}</h2>
+      <button type="button" class="icon-button close-button" aria-label="Cancel delete" (click)="cancelDeleteConfirmation()">×</button>
+    </header>
+    <p id="delete-confirmation-message">{{ confirmation.message }}</p>
+    <footer class="confirmation-actions">
+      <button type="button" class="button button-outline" (click)="cancelDeleteConfirmation()">Cancel</button>
+      <button type="button" class="button button-danger" (click)="confirmDelete()">Delete</button>
+    </footer>
+  </section>
+</div>

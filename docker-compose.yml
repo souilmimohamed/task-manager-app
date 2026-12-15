@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  task-manager-api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: task-manager-api
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      # SQL Server connection (existing container on same network)
+      - DB_HOST=sqlserver  # Change to your SQL Server container name or hostname
+      - DB_NAME=AIX_DB
+      - DB_USER=sa
+      - DB_PASSWORD=${DB_PASSWORD}
+      # JWT Configuration
+      - JWT_ISSUER=TaskManager.Api
+      - JWT_AUDIENCE=TaskManager.Client
+      - JWT_KEY=${JWT_KEY}
+    restart: unless-stopped
+    networks:
+      - task-manager-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  task-manager-network:
+    external: true  # Assumes SQL Server is on this network
+    name: task-manager-network  # Change to your existing network name

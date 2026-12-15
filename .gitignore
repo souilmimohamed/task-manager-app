@@ -1,0 +1,133 @@
+# ===================================================================
+# .NET Core / ASP.NET Core
+# ===================================================================
+
+# Build outputs
+**/bin/
+**/obj/
+
+# User secrets and local configuration
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/appsettings.*.local.json
+**/secrets.json
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# NuGet
+**/packages/
+**/*.nupkg
+**/*.snupkg
+nuget.config
+
+# Visual Studio
+.vs/
+*.vc.db
+*.vssscc
+
+# Rider / JetBrains
+.idea/
+*.dotSettings
+
+# VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Test results
+**/TestResults/
+**/*.trx
+**/coverage/
+**/coverage.opencover.xml
+
+# BenchmarkDotNet
+**/BenchmarkDotNet.Artifacts/
+
+# Publish outputs
+**/publish/
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+docker-compose.*.override.yml
+
+# ===================================================================
+# Angular / Node.js
+# ===================================================================
+
+# Dependencies
+angular-app/node_modules/
+
+# Build outputs
+angular-app/dist/
+angular-app/.angular/
+
+# Angular CLI
+angular-app/.angular/cache/
+angular-app/.angular/build-cache/
+
+# Environment files (local overrides)
+angular-app/src/environments/environment.local.ts
+angular-app/src/environments/environment.*.local.ts
+
+# IDE / Editor
+angular-app/.vscode/*
+!angular-app/.vscode/settings.json
+!angular-app/.vscode/tasks.json
+!angular-app/.vscode/launch.json
+!angular-app/.vscode/extensions.json
+
+# OS
+angular-app/.DS_Store
+angular-app/Thumbs.db
+
+# Logs
+angular-app/npm-debug.log*
+angular-app/yarn-debug.log*
+angular-app/yarn-error.log*
+angular-app/pnpm-debug.log*
+
+# Testing
+angular-app/coverage/
+angular-app/.nyc_output/
+
+# TypeScript cache
+angular-app/*.tsbuildinfo
+
+# Misc
+angular-app/.cache/
+angular-app/.eslintcache
+angular-app/.stylelintcache
+
+# ===================================================================
+# Docker / Container
+# ===================================================================
+
+.env
+.env.local
+.env.*.local
+.env.production
+
+# ===================================================================
+# Database / Migrations (local only)
+# ===================================================================
+
+# EF Core migration snapshots are committed, but local db files are not
+**/*.mdf
+**/*.ldf
+
+# ===================================================================
+# OS / Misc
+# ===================================================================
+
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.temp

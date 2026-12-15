@@ -1,0 +1,64 @@
+# Build outputs
+bin/
+obj/
+
+# User secrets and local configuration
+appsettings.Development.json
+appsettings.Local.json
+appsettings.*.local.json
+secrets.json
+
+# User-specific files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# NuGet
+packages/
+*.nupkg
+*.snupkg
+nuget.config
+
+# Visual Studio
+.vs/
+*.vc.db
+*.vssscc
+
+# Rider / JetBrains
+.idea/
+*.dotSettings
+
+# VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Test results
+TestResults/
+*.trx
+coverage/
+coverage.opencover.xml
+
+# BenchmarkDotNet
+BenchmarkDotNet.Artifacts/
+
+# Publish outputs
+publish/
+
+# Docker
+.dockerignore
+docker-compose.override.yml
+docker-compose.*.override.yml
+
+# Angular build output (copied to wwwroot during build)
+wwwroot/
+
+# Database files
+*.mdf
+*.ldf
+
+# Logs
+*.log

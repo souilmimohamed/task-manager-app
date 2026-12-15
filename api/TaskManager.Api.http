@@ -1,0 +1,27 @@
+@TaskManager.Api_HostAddress = http://localhost:5000
+
+POST {{TaskManager.Api_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "you",
+  "password": "use-a-long-development-password"
+}
+
+###
+
+POST {{TaskManager.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "you",
+  "password": "use-a-long-development-password"
+}
+
+###
+
+GET {{TaskManager.Api_HostAddress}}/api/auth/me
+Accept: application/json
+Authorization: Bearer {{accessToken}}
+
+###
