@@ -18,6 +18,9 @@ services:
       - JWT_ISSUER=TaskManager.Api
       - JWT_AUDIENCE=TaskManager.Client
       - JWT_KEY=${JWT_KEY}
+      # Admin Seeder
+      - SeedAdmin__Password=${SEED_ADMIN_PASSWORD}
+      - SeedAdmin__ResetPassword=${SEED_ADMIN_RESET_PASSWORD:-false}
     restart: unless-stopped
     networks:
       - task-manager-network
