@@ -16,9 +16,15 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHealthChecks();
 
 builder.Services.AddControllers();
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+var connectionString =
+    $"Server={builder.Configuration["DB_HOST"]},1433;" +
+    $"Database={builder.Configuration["DB_NAME"]};" +
+    $"User Id={builder.Configuration["DB_USER"]};" +
+    $"Password={builder.Configuration["DB_PASSWORD"]};" +
+    "TrustServerCertificate=True;";
 
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(connectionString));
 // CORS - Allow specific origins in development, all in production (API serves SPA)
 if (builder.Environment.IsDevelopment())
 {
@@ -35,16 +41,16 @@ else
             .AllowAnyMethod()));
 }
 
-var jwtKey = builder.Configuration["Jwt:Key"]
+var jwtKey = builder.Configuration["JWT_KEY"]
     ?? throw new InvalidOperationException("The JWT signing key is not configured.");
 if (Encoding.UTF8.GetByteCount(jwtKey) < 32)
 {
     throw new InvalidOperationException("The JWT signing key must be at least 32 bytes long.");
 }
 
-var jwtIssuer = builder.Configuration["Jwt:Issuer"]
+var jwtIssuer = builder.Configuration["JWT_ISSUER"]
     ?? throw new InvalidOperationException("The JWT issuer is not configured.");
-var jwtAudience = builder.Configuration["Jwt:Audience"]
+var jwtAudience = builder.Configuration["JWT_AUDIENCE"]
     ?? throw new InvalidOperationException("The JWT audience is not configured.");
 
 builder.Services

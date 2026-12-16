@@ -20,7 +20,7 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.0.1" />
   </ItemGroup>
 
-  <Target Name="BuildAngularApp" BeforeTargets="Build">
+  <Target Name="BuildAngularApp" BeforeTargets="Build" Condition="'$(SkipAngularBuild)' != 'true'">
     <Exec Command="npm ci" WorkingDirectory="$(AngularProjectDir)" Condition="!Exists('$(AngularProjectDir)node_modules')" />
     <Exec Command="npm run build" WorkingDirectory="$(AngularProjectDir)" />
     <ItemGroup>
